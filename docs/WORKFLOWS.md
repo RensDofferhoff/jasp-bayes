@@ -22,7 +22,7 @@
 | `recode_bf(bf10, bf_type, *, log_bf10)` | `jasp_graphs.bf_display_value` | NaN-safe log-space conversion to `BF10`, `BF01`, or `LogBF10`. |
 | `bf_header(bf_type, *, alternative)` | `jasp_graphs.bf_symbol` | Column symbol (`BF₁₀`, `BF₊₀`, `BF₋₀`, `BF₀₁`, `log(BF₁₀)`, etc.). |
 | `bf_incl_header(bf_type)` | `jasp_graphs.bf_incl_symbol` | `BFᵢₙcₗ`, `BFₑₓcₗ`, or `log(BFᵢₙcₗ)`. |
-| `vovk_sellke_mpr(p)` | — | $\text{MPR}(p) = 1 / (-e \, p \ln p)$ for $0 < p < e^{-1}$, $1$ for $p \ge e^{-1}$, $+\infty$ for $p = 0$. |
+| `vovk_sellke_mpr(p)` | — | $\text{MPR}(p) = 1 / (-e p \ln p)$ for $0 < p < e^{-1}$, $1$ for $p \ge e^{-1}$, $+\infty$ for $p = 0$. |
 
 ---
 
@@ -30,9 +30,12 @@
 
 All mathematical implementations live in `jaspBayesCore` (`crates/jaspbayes-core/src/bma.rs` and `posterior.rs`):
 
-- **`compute_model_posteriors(log_evidence, prior_probs)`** — Log-space posterior normalization and $O(n)$ leave-one-out `logaddexp` model odds:
-  $$\ln \mathrm{BF}_{M_i} = \bigl[\ln P(M_i \mid y) - \ln P(\neg M_i \mid y)\bigr] - \bigl[\ln P(M_i) - \ln P(\neg M_i)\bigr]$$
-  avoiding $1 - P(M_i \mid y)$ cancellation when one model dominates.
+- **`compute_model_posteriors(log_evidence, prior_probs)`** — Log-space posterior normalization and $O(n)$ leave-one-out `logaddexp` model odds (avoiding $1 - P(M_i \mid y)$ cancellation when one model dominates):
+
+```math
+\ln \mathrm{BF}_{M_i} = \bigl[\ln P(M_i \mid y) - \ln P(\neg M_i \mid y)\bigr] - \bigl[\ln P(M_i) - \ln P(\neg M_i)\bigr]
+```
+
 - **`inclusion_bfs(which_mat, *, log_post_probs, log_prior_probs, forced_mask)`** — All-models log-space $\mathrm{BF}_{\mathrm{incl}}$ over included vs. excluded model partitions ($I_j$ vs. $E_j$); forced terms receive $\mathrm{BF}_{\mathrm{incl}} = 1$.
 - **`matched_inclusion_bfs(post_probs, prior_probs, which_mat, *, log_post_probs, log_prior_probs)`** — Matched-models inclusion BFs (Mathôt's rule), normalizing `p_incl_prior`, `p_excl_prior`, `p_incl`, and `p_excl` via `logaddexp` over matched pairs so the odds identity holds in truncated or hereditary model spaces.
 - **`select_bma_models(models, get_prob, get_terms, *, target_mass=0.999, min_prob=1e-5, max_models=512)`** — Retains descending-posterior models until cumulative mass reaches `target_mass` and remaining relative mass falls below `min_prob` (capped at `max_models`), guarantees the top model for every effect with inclusion mass $\ge 10^{-4}$, and returns `(selected, normalized_weights, omitted_mass)`.
@@ -61,15 +64,17 @@ For $p$ tested (non-nuisance) terms and a candidate model $M$ containing $k = |M
 | `model_prior` | Unnormalized Model Weight $w_M$ |
 |---|---|
 | `"uniform"` | $1$ |
-| `"betaBinomial"` ($\alpha, \beta$) | $\mathrm{B}(k + \alpha,\, p - k + \beta) / \mathrm{B}(\alpha, \beta)$ |
-| `"Wilson"` ($\lambda$) | $\mathrm{B}(k + 1,\, p - k + \max(\lambda p, 10^{-6})) / \mathrm{B}(1,\, \max(\lambda p, 10^{-6}))$ |
-| `"Castillo"` ($u$) | $\mathrm{B}(k + 1,\, p - k + \max(p^u, 10^{-6})) / \mathrm{B}(1,\, \max(p^u, 10^{-6}))$ |
+| `"betaBinomial"` ($\alpha, \beta$) | $\mathrm{B}(k + \alpha, p - k + \beta) / \mathrm{B}(\alpha, \beta)$ |
+| `"Wilson"` ($\lambda$) | $\mathrm{B}(k + 1, p - k + \max(\lambda p, 10^{-6})) / \mathrm{B}(1, \max(\lambda p, 10^{-6}))$ |
+| `"Castillo"` ($u$) | $\mathrm{B}(k + 1, p - k + \max(p^u, 10^{-6})) / \mathrm{B}(1, \max(p^u, 10^{-6}))$ |
 | `"Bernoulli"` ($p_B$) | $p_B^k (1 - p_B)^{p - k}$ |
 | `"custom"` ($\pi_j \in [10^{-6}, 1-10^{-6}]$) | $\prod_{j \in \mathcal{A}(M)} \pi_j^{\mathbf{1}[j \in M]} (1 - \pi_j)^{\mathbf{1}[j \notin M]}$, where $\mathcal{A}(M)$ omits interactions whose strict lower-order terms are absent when `enforce_marginality=True` |
 
 ### Westfall Multiplicity Post-Hoc Comparisons (`westfall_prior_odds`, `emit_westfall_post_hoc_table`)
 For a factor with $L$ levels (Westfall, Johnson, & Utts, 1997), fixing the global null probability across all $\binom{L}{2}$ pairwise tests to $0.5$ yields per-comparison null probability $p_0 = 0.5^{2/L}$ and pairwise prior odds:
-$$\mathrm{Prior\ Odds} = \begin{cases} 1 & L \le 2 \\ \dfrac{1 - 0.5^{2/L}}{0.5^{2/L}} & L > 2 \end{cases}$$
+```math
+\mathrm{Prior\ Odds} = \begin{cases} 1 & L \le 2 \\ \dfrac{1 - 0.5^{2/L}}{0.5^{2/L}} & L > 2 \end{cases}
+```
 `emit_westfall_post_hoc_table` formats `Prior Odds`, `Posterior Odds` $= \exp(\ln\text{Prior Odds} + \ln\text{BF}_U)$, uncorrected `BF_U` (appending `, U` to the column header and attaching `WESTFALL_POST_HOC_FOOTNOTE` when `null_control=True`, and inverting both odds and BF cleanly for `BF01`), and `error %`.
 
 ### BMA Omitted-Mass Disclosure (`omitted_mass_footnote`)
