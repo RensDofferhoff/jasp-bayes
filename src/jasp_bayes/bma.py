@@ -164,6 +164,7 @@ def matched_inclusion_bfs(
     *,
     log_post_probs: np.ndarray | None = None,
     log_prior_probs: np.ndarray | None = None,
+    exact_prior_incl: Sequence[float] | np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """Matched-models log-space inclusion Bayes factors via pure-Rust `jaspbayes_rs`."""
     jb = import_jaspbayes("matched-models inclusion Bayes factors")
@@ -180,11 +181,15 @@ def matched_inclusion_bfs(
         if log_prior_probs is not None
         else np.where(prior_probs > 0.0, np.log(np.maximum(prior_probs, 1e-300)), -np.inf)
     )
+    exact_pr_list = (
+        [float(v) for v in exact_prior_incl] if exact_prior_incl is not None else None
+    )
     res = jb.matched_inclusion_bfs(
         flat,
         int(n_models),
         int(p),
         lp_post.tolist(),
         lp_prior.tolist(),
+        exact_prior_incl=exact_pr_list,
     )
     return _to_incl_arrays(res)
