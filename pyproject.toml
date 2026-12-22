@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jasp-bayes"
+version = "0.1.0"
+description = "Shared Bayesian statistical workflows (BMA, log-space inclusion BFs, sequential & robustness analyses, and posterior summaries) for NEO JASP."
+requires-python = ">=3.12"
+dependencies = [
+    "jasp-graphs",
+    "jasp-sdk",
+    "numpy>=2.0",
+    "polars>=1.15",
+]
+
+[project.urls]
+Repository = "https://github.com/RensDofferhoff/jasp-bayes"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jasp_bayes"]
